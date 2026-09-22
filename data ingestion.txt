@@ -1,0 +1,358 @@
+
+
+use role sysadmin
+
+use warehouse eat_and_go_wh
+
+create or replace database eat_and_go;
+
+create or replace schema raw;
+
+====================================loading customers datas ================================================
+
+/* create a table for the json file */
+create or replace table customers_raw (
+    data variant
+);
+
+/* create a stage for the json file */
+create or replace stage customers_stage
+file_format = (type = json);
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+
+/* view json file in stage */
+LIST @customers_stage;
+
+/* copy into raw table */
+copy into customers_raw
+from @customers_stage
+file_format = (type = json);
+
+/* view raw file*/
+select *
+from customers_raw;
+
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM customers_raw
+LIMIT 5;
+
+
+/*create a table for ingestion from stage table and also flatten raw data*/
+CREATE OR REPLACE TABLE customers_stg AS
+SELECT
+    f.value:customer_id::VARCHAR AS customer_id,
+    f.value:signup_date::DATE AS signup_date,
+    f.value:city::VARCHAR AS city,
+    f.value:phone::VARCHAR AS phone,
+    f.value:is_business::NUMBER AS is_business
+FROM customers_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+select * from customers_stg
+
+drop table customers_raw
+
+=============loading deliverables datas==================================================
+
+
+/* create a table for the json file */
+create or replace table deliverables_raw (
+    data variant
+);
+
+/* create a stage for the json file */
+create or replace stage deliverables_stage
+file_format = (type = json);
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+/* view json file in stage */
+LIST @deliverables_stage;
+
+/* copy into raw table */
+copy into deliverables_raw
+from @deliverables_stage
+file_format = (type = json);
+
+
+
+/*view raw fle*/
+select * from deliverables_raw
+
+
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM deliverables_raw
+LIMIT 5;
+
+/* flatten json file for deliverables*/
+CREATE OR REPLACE TABLE deliveries_stg AS
+SELECT
+    f.value:actual_delivery_minutes::NUMBER AS actual_delivery_minutes,
+    f.value:delivered_within_sla::NUMBER AS delivered_within_sla,
+    f.value:order_id::VARCHAR AS order_id,
+    f.value:order_ts::TIMESTAMP AS order_ts,
+    f.value:promised_delivery_minutes::NUMBER AS promised_delivery_minutes,
+    f.value:store_id::VARCHAR AS store_id
+FROM deliverables_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+
+
+
+====================loading the orders datas ==================================
+
+/* create a table for the json file */
+create or replace table orders_raw (
+    data variant
+);
+
+/* create a stage for the json file */
+create or replace stage orders_stage
+file_format = (type = json);
+
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+/* view json file in stage */
+LIST @orders_stage
+
+
+
+/* copy into raw table */
+copy into orders_raw
+from @orders_stage
+file_format = (type = json);
+
+select * from orders_raw
+
+
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM orders_raw
+LIMIT 5;
+
+/* flatten json file for orders*/
+CREATE OR REPLACE table orders_stg AS
+SELECT
+    f.value:actual_delivery_minutes::NUMBER AS actual_delivery_minutes,
+    f.value:channel::VARCHAR AS channel,
+    f.value:customer_id::VARCHAR AS customer_id,
+    f.value:delivery_fee_ngn::NUMBER AS delivery_fee_ngn,
+    f.value:discount_ngn::NUMBER AS discount_ngn,
+    f.value:items_count::NUMBER AS items_count,
+    f.value:order_id::VARCHAR AS order_id,
+    f.value:order_ts::TIMESTAMP AS order_ts,
+    f.value:payment_method::VARCHAR AS payment_method,
+    f.value:promised_delivery_minutes::NUMBER AS promised_delivery_minutes,
+    f.value:promo_code::VARCHAR AS promo_code,
+    f.value:qty_total::NUMBER AS qty_total,
+    f.value:store_id::VARCHAR AS store_id,
+    f.value:subtotal_ngn::NUMBER AS subtotal_ngn,
+    f.value:tax_ngn::NUMBER AS tax_ngn,
+    f.value:total_amount_ngn::NUMBER AS total_amount_ngn
+FROM orders_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+
+select * from orders_stg
+
+drop table orders
+
+/* table orders_raw*/
+
+
+==========================loading order_item datas======================================
+
+/* create a table for the json file */
+create or replace table orders_item_raw (
+    data variant
+);
+
+/* create a stage for the json file */
+create or replace stage orders_item_stage
+file_format = (type = json);
+
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+/* view json file in stage */
+LIST @orders_item_stage
+
+
+/* copy into raw table */
+copy into orders_item_raw
+from @orders_item_stage
+file_format = (type = json);
+
+
+select* from orders_item_raw
+
+
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM orders_item_raw
+LIMIT 5;
+
+/* flatten json file*/
+CREATE OR REPLACE TABLE order_items_stg AS
+SELECT
+    f.value:category::VARCHAR AS category,
+    f.value:line_total_ngn::NUMBER AS line_total_ngn,
+    f.value:order_id::VARCHAR AS order_id,
+    f.value:product_id::VARCHAR AS product_id,
+    f.value:product_name::VARCHAR AS product_name,
+    f.value:qty::NUMBER AS qty,
+    f.value:unit_price_ngn::NUMBER AS unit_price_ngn
+FROM orders_item_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+
+drop view my_second_dbt_model
+
+select * from orders_stg
+
+/* table orders_item_raw*/
+
+
+==========================loading product datas======================================
+
+/* create a table for the json file */
+create or replace table product_raw (
+    data variant
+);
+
+
+/* create a stage for the json file */
+create or replace stage product_stage
+file_format = (type = json);
+
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+/* view json file in stage */
+LIST @product_stage
+
+
+/* copy into raw table */
+copy into product_raw
+from @product_stage
+file_format = (type = json);
+
+
+select* from product_raw
+
+
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM product_raw
+LIMIT 5;
+
+/* flatten json product file*/
+CREATE OR REPLACE TABLE products_stg AS
+SELECT
+    f.value:base_price_ngn::NUMBER AS base_price_ngn,
+    f.value:category::VARCHAR AS category,
+    f.value:product_id::VARCHAR AS product_id,
+    f.value:product_name::VARCHAR AS product_name
+FROM product_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+
+/* view product flatten file*/
+select * from products_stg
+
+/* table product_raw*/
+
+drop table product_raw
+
+
+
+==========================loading stores datas======================================
+
+/* create a table for the json file */
+create or replace table stores_raw (
+    data variant
+);
+
+
+/* create a stage for the json file */
+create or replace stage stores_stage
+file_format = (type = json);
+
+
+/*data was loaded into the stage layer through snow flake add data ribbon in the  ui*/
+
+/* view json file in stage */
+LIST @stores_stage
+
+
+/* copy into raw table */
+copy into stores_raw
+from @stores_stage
+file_format = (type = json);
+
+select * from stores_raw
+/* view tops 5 to know if json file requires flatten*/
+SELECT data
+FROM stores_raw
+LIMIT 5;
+
+
+CREATE OR REPLACE TABLE stores_stg AS
+SELECT
+    f.value:city::VARCHAR AS city,
+    f.value:delivery_sla_minutes::NUMBER AS delivery_sla_minutes,
+    f.value:opening_hours::VARCHAR AS opening_hours,
+    f.value:store_id::VARCHAR AS store_id,
+    f.value:store_name::VARCHAR AS store_name
+FROM stores_raw,
+LATERAL FLATTEN(INPUT => data) f;
+
+
+select count(*) from facts_orders
+
+drop view my_second_dbt_model
+
+/* table stores_raw*/
+
+===================cleaning the data. =================================
+
+
+select * from deliverable
+
+SELECT COUNT(*) FROM orders;
+SELECT COUNT(*) FROM order_items;
+SELECT COUNT(*) FROM products;
+SELECT COUNT(*) FROM stores;
+
+SELECT
+ *
+FROM deliverable 
+
+select 
+  Base_price_ngn,
+  category,
+  product_id,
+  product_name 
+from 
+products
+
+select *from customers
+
+
+/*drop table deliverables_raw
+drop table deliveries
+drop table orders
+drop table order_items
+drop table products
+drop table stores
+drop table customers_raw*/
+
+
+/*drop view orders_items
+
+drop view product*/
